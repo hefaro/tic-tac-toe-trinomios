@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MathQuest Pro 📐 Tres en Línea</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#6366f1">
+    
+    <style>
+        :root { --primary: #6366f1; --secondary: #a855f7; --dark: #0f172a; }
+        body { 
+            font-family: 'Inter', sans-serif; background: #0f172a; color: white;
+            min-height: 100vh; margin: 0; overflow-x: hidden;
+        }
+        .font-game { font-family: 'Orbitron', sans-serif; }
+        .glass { background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .modal-bg { background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(12px); }
+        
+        /* Animaciones para las fichas */
+        @keyframes popIn {
+            0% { transform: scale(0); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop { animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+        
+        /* Estados de guardado */
+        .status-saving { background: #eab308; color: #0f172a; padding: 12px; border-radius: 12px; font-weight: bold; text-align: center; }
+        .status-success { background: #22c55e; color: white; padding: 12px; border-radius: 12px; font-weight: bold; text-align: center; }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between p-4 md:p-8">
+
+    <header class="w-full max-w-md text-center my-2">
+        <h1 class="text-2xl font-black font-game tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-purple-400">MATHQUEST PRO</h1>
+        <h4 class="text-xs text-slate-400 tracking-widest uppercase">Narciso Cabal Salcedo</h4>
+    </header>
+
+    <main class="w-full max-w-md flex-grow flex flex-col justify-center items-center gap-6">
+        
+        <div id="setup-panel" class="w-full glass p-6 rounded-3xl shadow-2xl border border-indigo-500/20">
+            <h2 class="text-lg font-bold font-game mb-4 text-center text-indigo-300">REGISTRO DE INGRESO</h2>
+            
+            <div class="mb-4">
+                <label class="block text-xs font-semibold text-slate-400 mb-2 uppercase">Selecciona tu Grupo</label>
+                <select id="select-grupo" onchange="cargarEstudiantes()" class="w-full bg-slate-800 border border-slate-700 p-3 rounded-xl font-medium text-white focus:outline-none focus:border-indigo-500">
+                    <option value="">-- Elige un grupo --</option>
+                    <option value="5">Grupo 5</option>
+                    <option value="8-3">Grupo 8-3</option>
+                    <option value="8-4">Grupo 8-4</option>
+                    <option value="9-1">Grupo 9-1</option>
+                    <option value="9-2">Grupo 9-2</option>
+                    <option value="9-3">Grupo 9-3</option>
+                    <option value="9-4">Grupo 9-4 (Prueba)</option>
+                </select>
+            </div>
+
+            <div id="wrapper-estudiante" class="mb-6 hidden">
+                <label class="block text-xs font-semibold text-slate-400 mb-2 uppercase">Busca tu Nombre</label>
+                <select id="select-nombre" class="w-full bg-slate-800 border border-slate-700 p-3 rounded-xl font-medium text-white focus:outline-none focus:border-indigo-500">
+                    </select>
+            </div>
+
+            <button id="btn-start" onclick="iniciarJuego()" class="w-full bg-indigo-600 hover:bg-indigo-500 py-3.5 rounded-xl font-bold font-game tracking-wide shadow-lg shadow-indigo-600/30 transition-all transform active:scale-95" disabled>
+                INGRESAR AL DESAFÍO
+            </button>
+        </div>
+
+        <div id="game-panel" class="w-full hidden flex flex-col gap-4">
+            
+            <div class="w-full glass p-4 rounded-2xl flex justify-between items-center border border-purple-500/10">
+                <div>
+                    <p class="text-xs text-slate-400">Estudiante</p>
+                    <p id="ui-student-name" class="font-bold text-sm text-indigo-300 truncate max-w-[180px]"></p>
+                </div>
+                <div class="text-right">
+                    <p class="text-xs text-slate-400">Nivel Actual</p>
+                    <p id="ui-current-level" class="font-game font-bold text-sm text-purple-400"></p>
+                </div>
+            </div>
+
+            <div id="board-grid" class="grid grid-cols-3 gap-4 bg-slate-950/40 p-4 rounded-3xl border border-slate-800 shadow-inner">
+                </div>
+
+            <div class="text-center text-xs text-slate-500 italic mt-1">
+                Haz clic en una casilla vacía para lanzar una pregunta.
+            </div>
+        </div>
+    </main>
+
+    <div id="question-modal" class="hidden fixed inset-0 modal-bg z-30 flex items-center justify-center p-4">
+        <div class="glass p-6 rounded-3xl w-full max-w-sm border border-indigo-500/30 shadow-2xl">
+            <div class="flex justify-between items-center mb-4">
+                <span class="text-xs font-bold text-indigo-400 font-game tracking-widest">DESAFÍO ACTIVO</span>
+                <span class="text-xs text-slate-400 bg-slate-800 px-2.5 py-1 rounded-full">Casilla Seleccionada</span>
+            </div>
+            <div id="q-text" class="text-xl font-bold text-center text-white my-6 py-4 bg-slate-900/60 rounded-xl border border-slate-800">
+                </div>
+            <div id="options-box" class="flex flex-col gap-3">
+                </div>
+        </div>
+    </div>
+
+    <div id="computer-modal" class="hidden fixed inset-0 modal-bg z-40 flex items-center justify-center p-4">
+        <div class="glass p-6 rounded-3xl text-center w-full max-w-sm border-2 border-red-500/30 shadow-2xl">
+            <h3 class="text-sm text-red-400 font-bold font-game tracking-wider mb-2">TURNO DEL PROGRAMA 🤖</h3>
+            <p class="text-xs text-slate-400 mb-4">El algoritmo está resolviendo la siguiente operación:</p>
+            <div id="comp-q-text" class="text-2xl font-black text-white mb-6 py-4 bg-slate-800/50 rounded-xl border border-slate-700">
+                </div>
+            <p class="text-xs text-slate-400 mb-2">La respuesta analizada y aplicada es:</p>
+            <div id="comp-a-text" class="text-xl font-bold text-green-400 bg-slate-800 p-3 rounded-lg mb-6 shadow-inner">
+                </div>
+            <button onclick="cerrarTurnoPrograma()" class="w-full bg-red-600 hover:bg-red-500 py-3 rounded-xl font-bold font-game tracking-wide text-white transition-colors">
+                CONTINUAR JUEGO ➔
+            </button>
+        </div>
+    </div>
+
+    <div id="bee-modal" class="hidden fixed inset-0 modal-bg z-50 flex items-center justify-center p-4">
+        <div class="glass p-6 rounded-3xl text-center w-full max-w-sm border border-yellow-500/20 shadow-2xl">
+            <div class="text-4xl mb-2">🐝</div>
+            <h3 class="text-amber-400 font-bold font-game mb-4 text-sm">CORRECCIÓN SISTÉMICA</h3>
+            <p id="bee-message" class="text-sm text-slate-300 leading-relaxed mb-6">
+                </p>
+            <button onclick="closeBeeModal()" class="w-full bg-slate-800 hover:bg-slate-700 text-amber-400 border border-amber-500/30 py-3 rounded-xl font-bold transition-all">
+                ENTENDIDO
+            </button>
+        </div>
+    </div>
+
+    <div id="round-modal" class="hidden fixed inset-0 modal-bg z-30 flex items-center justify-center p-4">
+        <div class="glass p-6 rounded-3xl text-center w-full max-w-sm border border-purple-500/30 shadow-2xl">
+            <h2 id="round-title" class="text-xl font-black font-game mb-2 text-purple-400">FIN DE LA RONDA</h2>
+            <p id="round-desc" class="text-sm text-slate-300 mb-6"></p>
+            
+            <div class="bg-slate-900/80 p-4 rounded-xl border border-slate-800 mb-6">
+                <span class="block text-xs text-slate-400 uppercase tracking-wider mb-1">Nota acumulada</span>
+                <span id="round-score" class="text-3xl font-black font-game text-white">0.0</span>
+            </div>
+
+            <div id="save-toast" class="mb-4 hidden"></div>
+
+            <div class="flex flex-col gap-3">
+                <button id="btn-next-round" onclick="advanceRound()" class="w-full bg-gradient-to-r from-indigo-600 to-purple-600 py-3.5 rounded-xl font-bold font-game hidden">
+                    SIGUIENTE NIVEL ➔
+                </button>
+                <button id="btn-save" onclick="finishAndSave()" class="w-full bg-emerald-600 hover:bg-emerald-500 py-3.5 rounded-xl font-bold font-game hidden">
+                    GUARDAR CALIFICACIÓN
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="comunicacion_com5A.js"></script>
+    
+    <script>
+        // --- VARIABLES DE ENTORNO ---
+        let urlApi = "";
+        let nombre = "";
+        let grupoSeleccionado = "";
+        
+        let board = Array(9).fill(null);
+        let activeCellIndex = null;
+        let computerCellIndex = null;
+        let currentQuestionObj = null;
+
+        let currentRound = 0;
+        let currentNota = 5.0; // Sistema de puntuación decreciente por reveses
+
+        const campaignLevels = [
+            { name: "Básico", script: "preguntas_basico.js" },
+            { name: "Intermedio", script: "preguntas_intermedio.js" },
+            { name: "Avanzado", script: "preguntas_avanzado.js" },
+            { name: "Profesional", script: "preguntas_profesional.js" }
+        ];
+
+        // --- SISTEMA DE AUDIO (Estructura base) ---
+        const sounds = {
+            click: () => console.log("🔊 Click sound"),
+            correct: () => console.log("🔊 Correct sound"),
+            wrong: () => console.log("🔊 Wrong sound")
+        };
+
+        // --- GESTIÓN DE INTERFAZ E INGRESO ---
+        async function cargarEstudiantes() {
+            const selectGrupo = document.getElementById('select-grupo');
+            const selectNombre = document.getElementById('select-nombre');
+            const wrapper = document.getElementById('wrapper-estudiante');
+            const btnStart = document.getElementById('btn-start');
+            
+            grupoSeleccionado = selectGrupo.value;
+            if(!grupoSeleccionado) {
+                wrapper.classList.add('hidden');
+                btnStart.disabled = true;
+                return;
+            }
+
+            selectNombre.innerHTML = `<option value="">⌛ Cargando nómina...</option>`;
+            wrapper.classList.remove('hidden');
+
+            // Llamada al estándar de comunicación com5A
+            const [nombres, apiEndpoint] = await GoogleSheet.obtenerNombres(grupoSeleccionado);
+            urlApi = apiEndpoint;
+
+            if(nombres && nombres.length > 0) {
+                selectNombre.innerHTML = `<option value="">-- Elige tu nombre --</option>`;
+                nombres.forEach(est => {
+                    const opt = document.createElement('option');
+                    opt.value = est;
+                    opt.textContent = est;
+                    selectNombre.appendChild(opt);
+                });
+                btnStart.disabled = false;
+            } else {
+                selectNombre.innerHTML = `<option value="">❌ No se encontraron nombres</option>`;
+            }
+        }
+
+        function iniciarJuego() {
+            const selectNombre = document.getElementById('select-nombre');
+            nombre = selectNombre.value;
+            if(!nombre) {
+                alert("Por favor selecciona tu nombre antes de comenzar.");
+                return;
+            }
+
+            sounds.click();
+            document.getElementById('setup-panel').classList.add('hidden');
+            document.getElementById('game-panel').classList.remove('hidden');
+            
+            document.getElementById('ui-student-name').textContent = nombre;
+            
+            // Iniciar primera ronda de la campaña
+            currentRound = 0;
+            loadLevelScript(currentRound);
+        }
+
+        // --- CONTROLADOR DE BANCOS DE PREGUNTAS ---
+        function loadLevelScript(roundIdx) {
+            document.getElementById('ui-current-level').textContent = campaignLevels[roundIdx].name;
+            
+            // Remover script de preguntas previo si existe
+            const oldScript = document.getElementById('level-script');
+            if (oldScript) oldScript.remove();
+
+            const script = document.createElement('script');
+            script.id = 'level-script';
+            script.src = campaignLevels[roundIdx].script;
+            script.onload = () => {
+                resetBoard();
+            };
+            document.head.appendChild(script);
+        }
+
+        function resetBoard() {
+            board = Array(9).fill(null);
+            actualizarUIBoard();
+        }
+
+        // --- RENDERIZADO DEL TABLERO ---
+        function actualizarUIBoard() {
+            const grid = document.getElementById('board-grid');
+            grid.innerHTML = "";
+
+            board.forEach((val, idx) => {
+                const cell = document.createElement('button');
+                cell.className = "aspect-square w-full rounded-2xl font-game text-4xl font-black flex items-center justify-center transition-all border shadow-lg ";
+                
+                if (val === null) {
+                    cell.className += "bg-slate-900/40 border-slate-800 hover:bg-indigo-600/10 hover:border-indigo-500/40 active:scale-95";
+                    cell.onclick = () => lanzarPregunta(idx);
+                } else if (val === 'X') {
+                    cell.className += "bg-indigo-600/20 border-indigo-500 text-indigo-400 animate-pop";
+                    cell.innerHTML = "X";
+                } else if (val === 'O') {
+                    cell.className += "bg-red-600/20 border-red-500 text-red-400 animate-pop";
+                    cell.innerHTML = "O";
+                }
+                grid.appendChild(cell);
+            });
+        }
+
+        // --- MECÁNICA DE TURNOS Y LOGICA PEDAGÓGICA ---
+        function lanzarPregunta(idx) {
+            sounds.click();
+            activeCellIndex = idx;
+
+            // Extraer pregunta aleatoria del archivo cargado (cardData)
+            currentQuestionObj = cardData[Math.floor(Math.random() * cardData.length)];
+
+            document.getElementById('q-text').textContent = currentQuestionObj.question;
+            const optionsBox = document.getElementById('options-box');
+            optionsBox.innerHTML = "";
+
+            currentQuestionObj.options.forEach((opt, oIdx) => {
+                const btn = document.createElement('button');
+                btn.className = "w-full text-left bg-slate-800 hover:bg-slate-700 p-3 rounded-xl border border-slate-700 hover:border-indigo-500/50 transition-all font-medium text-sm";
+                btn.textContent = opt;
+                btn.onclick = () => procesarRespuesta(oIdx === currentQuestionObj.correctIndex);
+                optionsBox.appendChild(btn);
+            });
+
+            document.getElementById('question-modal').classList.remove('hidden');
+        }
+
+        function procesarRespuesta(isCorrect) {
+            document.getElementById('question-modal').classList.add('hidden');
+            
+            if(isCorrect) {
+                sounds.correct();
+                board[activeCellIndex] = 'X';
+                actualizarUIBoard();
+                
+                // Evaluar si el estudiante ganó el tablero con este movimiento
+                let gameOver = checkWinCondition();
+                
+                // Si la ronda sigue viva, se dispara automáticamente el turno del programa
+                if(!gameOver) {
+                    setTimeout(turnoPrograma, 600); 
+                }
+            } else {
+                sounds.wrong();
+                // Penalización constructivista: El error cede la casilla seleccionada al oponente
+                board[activeCellIndex] = 'O'; 
+                actualizarUIBoard();
+                
+                // Reducción proporcional de la nota teórica por desacierto
+                currentNota = Math.max(1.0, currentNota - 0.8);
+                
+                const correcta = currentQuestionObj.options[currentQuestionObj.correctIndex];
+                document.getElementById('bee-message').innerHTML = `La respuesta correcta a <br><span class="text-white font-bold text-xl">${currentQuestionObj.question}</span><br> era <span class="text-green-400 font-bold text-xl">${correcta}</span>. <br><br>¡El programa tomó la casilla!`;
+                document.getElementById('bee-modal').classList.remove('hidden');
+            }
+        }
+
+        function closeBeeModal() {
+            sounds.click();
+            document.getElementById('bee-modal').classList.add('hidden');
+            checkWinCondition(); 
+        }
+
+        // AUTOMATIZACIÓN: TURNO DEL PROGRAMA
+        function turnoPrograma() {
+            // Filtrar casillas disponibles en el estado actual del juego
+            const celdasVacias = board.map((val, idx) => val === null ? idx : null).filter(val => val !== null);
+            
+            if (celdasVacias.length === 0) return;
+
+            // Selección de casilla por parte de la IA
+            computerCellIndex = celdasVacias[Math.floor(Math.random() * celdasVacias.length)];
+
+            // Selección del ejercicio matemático que el programa resolverá a la vista del alumno
+            const preguntaPrograma = cardData[Math.floor(Math.random() * cardData.length)];
+            const respuestaCorrecta = preguntaPrograma.options[preguntaPrograma.correctIndex];
+
+            // Inyectar datos en el modal del turno de la máquina
+            document.getElementById('comp-q-text').textContent = preguntaPrograma.question;
+            document.getElementById('comp-a-text').textContent = respuestaCorrecta;
+            document.getElementById('computer-modal').classList.remove('hidden');
+        }
+
+        function cerrarTurnoPrograma() {
+            sounds.click();
+            document.getElementById('computer-modal').classList.add('hidden');
+
+            // Confirmar movimiento de la máquina
+            board[computerCellIndex] = 'O';
+            actualizarUIBoard();
+            
+            // Validar si la máquina con su tiro cierra el juego
+            checkWinCondition();
+        }
+
+        // --- CÁLCULO DE CONDICIONES DE VICTORIA (3 EN LÍNEA) ---
+        function checkWinCondition() {
+            const patterns = [ 
+                [0,1,2], [3,4,5], [6,7,8], // Horizontales
+                [0,3,6], [1,4,7], [2,5,8], // Verticales
+                [0,4,8], [2,4,6]           // Diagonales
+            ];
+            let winner = null;
+
+            for(let combo of patterns) {
+                const [a, b, c] = combo;
+                if(board[a] && board[a] === board[b] && board[a] === board[c]) {
+                    winner = board[a];
+                    break;
+                }
+            }
+
+            if(winner === 'X') {
+                handleRoundOver(true); 
+                return true;
+            } else if(winner === 'O') {
+                handleRoundOver(false, 'Programa'); 
+                return true;
+            } else if(!board.includes(null)) {
+                handleRoundOver(false, 'Empate'); 
+                return true;
+            }
+            return false;
+        }
+
+        // --- FINALIZACIÓN DE RONDAS Y PERSISTENCIA ---
+        function handleRoundOver(isUserWinner, statusType = '') {
+            const title = document.getElementById('round-title');
+            const desc = document.getElementById('round-desc');
+            const scoreDisplay = document.getElementById('round-score');
+            const btnNext = document.getElementById('btn-next-round');
+            const btnSave = document.getElementById('btn-save');
+
+            btnNext.classList.add('hidden');
+            btnSave.classList.add('hidden');
+
+            scoreDisplay.textContent = currentNota.toFixed(1);
+
+            if(isUserWinner) {
+                title.textContent = "¡VICTORIA LOGRADA! 🎉";
+                title.className = "text-xl font-black font-game text-green-400 mb-2";
+                desc.textContent = "Has dominado las casillas mediante razonamiento lógico.";
+                
+                if(currentRound < campaignLevels.length - 1) {
+                    btnNext.classList.remove('hidden');
+                } else {
+                    desc.textContent = "¡Felicidades! Has completado con éxito toda la campaña de monomios.";
+                    btnSave.classList.remove('hidden');
+                }
+            } else {
+                title.textContent = "FIN DE LA CAMPAÑA";
+                title.className = "text-xl font-black font-game text-red-400 mb-2";
+                
+                if(statusType === 'Empate') {
+                    desc.textContent = "El tablero se ha quedado sin espacio (Tablas). Se guardará la calificación acumulada.";
+                    btnSave.classList.remove('hidden');
+                } else {
+                    desc.textContent = "El programa ha completado el Tres en Línea antes. Debes reportar tu nota actual.";
+                    btnSave.classList.remove('hidden');
+                }
+            }
+
+            document.getElementById('round-modal').classList.remove('hidden');
+        }
+
+        function advanceRound() {
+            sounds.click();
+            document.getElementById('round-modal').classList.add('hidden');
+            currentRound++;
+            // Mantener o reiniciar el piso de la nota según prefieras, aquí se refresca para el nuevo nivel
+            currentNota = 5.0; 
+            loadLevelScript(currentRound);
+        }
+
+        async function finishAndSave() {
+            sounds.click();
+            const toast = document.getElementById('save-toast');
+            toast.classList.remove('hidden');
+            toast.textContent = "⏳ Guardando nota en Google Sheets...";
+            toast.className = "status-saving mb-4";
+
+            // Envío estructurado de datos mediante el módulo unificado com5A
+            const res = await GoogleSheet.guardarResultado(urlApi, { 
+                nombre: nombre, 
+                puntaje: currentNota.toFixed(1), 
+                juego: `TToe_Suma-${campaignLevels[currentRound].name}`, 
+                grupo: grupoSeleccionado 
+            });
+
+            if(res.status === "success") {
+                toast.textContent = "✅ ¡Calificación Guardada con Éxito!";
+                toast.className = "status-success mb-4";
+                setTimeout(() => location.reload(), 3000);
+            } else {
+                toast.textContent = "❌ Error al guardar. Avisa al profesor.";
+                toast.className = "status-saving bg-red-600 text-white mb-4";
+            }
+        }
+    </script>
+</body>
+</html>
